@@ -1,0 +1,154 @@
+package handlers
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"sms/db"
+	"sms/models"
+)
+
+type createClassRequest struct {
+	Name       string `json:"name"`
+	RoomNumber string `json:"room_number"`
+}
+
+type createSubjectRequest struct {
+	Name      string `json:"name"`
+	Code      string `json:"code"`
+	ClassID   int64  `json:"class_id"`
+	TeacherID int64  `json:"teacher_id"`
+}
+
+// return all classes
+func HandleGetClasses(w http.ResponseWriter, r *http.Request) {
+	classes, err := db.GetAllClasses()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch classes")
+		return
+	}
+	writeJSON(w, http.StatusOK, classes)
+}
+
+// create a new class
+func HandleCreateClass(w http.ResponseWriter, r *http.Request) {
+	var req createClassRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+	req.RoomNumber = strings.TrimSpace(req.RoomNumber)
+	if req.Name == "" || req.RoomNumber == "" {
+		writeError(w, http.StatusBadRequest, "name and room_number are required")
+		return
+	}
+
+	id, err := db.CreateClass(req.Name, req.RoomNumber)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "failed to create class: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, models.Class{
+		ID:         id,
+		Name:       req.Name,
+		RoomNumber: req.RoomNumber,
+	})
+}
+
+// delete a class by id
+func HandleDeleteClass(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid class id")
+		return
+	}
+
+	if err := db.DeleteClass(int64(id)); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "class not found")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "failed to delete class: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"message": "class deleted"})
+}
+
+// return subjects, optionally filtered by class_id
+func HandleGetSubjects(w http.ResponseWriter, r *http.Request) {
+	var classID int64
+	classIDParam := strings.TrimSpace(r.URL.Query().Get("class_id"))
+	if classIDParam != "" {
+		parsed, err := strconv.Atoi(classIDParam)
+		if err != nil || parsed <= 0 {
+			writeError(w, http.StatusBadRequest, "invalid class_id query parameter")
+			return
+		}
+		classID = int64(parsed)
+	}
+
+	subjects, err := db.GetSubjects(classID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch subjects")
+		return
+	}
+	writeJSON(w, http.StatusOK, subjects)
+}
+
+// create a new subject
+func HandleCreateSubject(w http.ResponseWriter, r *http.Request) {
+	var req createSubjectRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+	req.Code = strings.TrimSpace(req.Code)
+	if req.Name == "" || req.Code == "" || req.ClassID <= 0 || req.TeacherID <= 0 {
+		writeError(w, http.StatusBadRequest, "name, code, class_id, and teacher_id are required")
+		return
+	}
+
+	id, err := db.CreateSubject(req.Name, req.Code, req.ClassID, req.TeacherID)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "failed to create subject: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, models.Subject{
+		ID:        id,
+		Name:      req.Name,
+		Code:      req.Code,
+		ClassID:   req.ClassID,
+		TeacherID: req.TeacherID,
+	})
+}
+
+// delete a subject by id
+func HandleDeleteSubject(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid subject id")
+		return
+	}
+
+	if err := db.DeleteSubject(int64(id)); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "subject not found")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "failed to delete subject: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"message": "subject deleted"})
+}

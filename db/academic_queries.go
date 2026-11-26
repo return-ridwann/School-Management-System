@@ -182,3 +182,70 @@ func SaveAttendanceBatch(date string, markedBy int64, records []models.Attendanc
 
 	return tx.Commit()
 }
+
+// map scores to letter grade
+func CalculateLetterGrade(score float64) string {
+	if score >= 80 {
+		return "A+"
+	} else if score >= 70 {
+		return "A"
+	} else if score >= 60 {
+		return "A-"
+	} else if score >= 50 {
+		return "B"
+	} else if score >= 40 {
+		return "C"
+	}
+	return "F"
+}
+
+// insert or update a student's exam mark
+func SaveMark(studentID int64, subjectID int64, examType string, score float64) error {
+	query := `
+		INSERT INTO marks (student_id, subject_id, exam_type, score)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(student_id, subject_id, exam_type) DO UPDATE SET score = excluded.score`
+	_, err := DB.Exec(query, studentID, subjectID, examType, score)
+	return err
+}
+
+// fetch marks for a subject or by exam type
+func GetMarksBySubject(subjectID int64, examType string) ([]models.Mark, error) {
+	query := `
+		SELECT m.id, m.student_id, m.subject_id, m.exam_type, m.score, u.full_name, st.roll_number, sub.name
+		FROM marks m
+		JOIN students st ON m.student_id = st.id
+		JOIN users u ON st.user_id = u.id
+		JOIN subjects sub ON m.subject_id = sub.id
+		WHERE m.subject_id = ?`
+
+	var rows *sql.Rows
+	var err error
+	if examType != "" {
+		query += " AND m.exam_type = ? ORDER BY st.roll_number ASC, m.exam_type ASC"
+		rows, err = DB.Query(query, subjectID, examType)
+	} else {
+		query += " ORDER BY st.roll_number ASC, m.exam_type ASC"
+		rows, err = DB.Query(query, subjectID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	marks := []models.Mark{}
+	for rows.Next() {
+		var m models.Mark
+		err := rows.Scan(&m.ID, &m.StudentID, &m.SubjectID, &m.ExamType, &m.Score, &m.StudentName, &m.RollNumber, &m.SubjectName)
+		if err != nil {
+			return nil, err
+		}
+		m.LetterGrade = CalculateLetterGrade(m.Score)
+		marks = append(marks, m)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return marks, nil
+}

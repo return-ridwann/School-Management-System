@@ -73,3 +73,69 @@ func HandleSaveAttendance(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type saveMarkRequest struct {
+	StudentID int64   `json:"student_id"`
+	SubjectID int64   `json:"subject_id"`
+	ExamType  string  `json:"exam_type"`
+	Score     float64 `json:"score"`
+}
+
+// insert or update an exam mark for a student
+func HandleSaveMark(w http.ResponseWriter, r *http.Request) {
+	var req saveMarkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.ExamType = strings.TrimSpace(req.ExamType)
+	if req.StudentID <= 0 || req.SubjectID <= 0 {
+		writeError(w, http.StatusBadRequest, "valid student_id and subject_id are required")
+		return
+	}
+	if req.ExamType != "midterm" && req.ExamType != "final" {
+		writeError(w, http.StatusBadRequest, "exam_type must be 'midterm' or 'final'")
+		return
+	}
+	if req.Score < 0 || req.Score > 100 {
+		writeError(w, http.StatusBadRequest, "score must be between 0 and 100")
+		return
+	}
+
+	if err := db.SaveMark(req.StudentID, req.SubjectID, req.ExamType, req.Score); err != nil {
+		writeError(w, http.StatusBadRequest, "failed to save mark: "+err.Error())
+		return
+	}
+
+	writeJSON(w, http.StatusOK, models.Mark{
+		StudentID:   req.StudentID,
+		SubjectID:   req.SubjectID,
+		ExamType:    req.ExamType,
+		Score:       req.Score,
+		LetterGrade: db.CalculateLetterGrade(req.Score),
+	})
+}
+
+// fetch marks for a subject or filtered by exam type
+func HandleGetMarks(w http.ResponseWriter, r *http.Request) {
+	subjectIDParam := strings.TrimSpace(r.URL.Query().Get("subject_id"))
+	subjectID, err := strconv.Atoi(subjectIDParam)
+	if err != nil || subjectID <= 0 {
+		writeError(w, http.StatusBadRequest, "valid subject_id is required")
+		return
+	}
+
+	examType := strings.TrimSpace(r.URL.Query().Get("exam_type"))
+	if examType != "" && examType != "midterm" && examType != "final" {
+		writeError(w, http.StatusBadRequest, "exam_type must be 'midterm' or 'final'")
+		return
+	}
+
+	marks, err := db.GetMarksBySubject(int64(subjectID), examType)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch marks")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, marks)
+}

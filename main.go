@@ -75,6 +75,10 @@ func main() {
 	mux.HandleFunc("GET /api/attendance", handlers.RequireRole(handlers.HandleGetAttendance, "admin", "teacher"))
 	mux.HandleFunc("POST /api/attendance", handlers.RequireRole(handlers.HandleSaveAttendance, "admin", "teacher"))
 
+	// Marks endpoints
+	mux.HandleFunc("GET /api/marks", handlers.RequireRole(handlers.HandleGetMarks, "admin", "teacher"))
+	mux.HandleFunc("POST /api/marks", handlers.RequireRole(handlers.HandleSaveMark, "admin", "teacher"))
+
 	// redirect root to login page
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login.html", http.StatusSeeOther)

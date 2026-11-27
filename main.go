@@ -68,7 +68,7 @@ func main() {
 	// Teacher & Student registration endpoints
 	mux.HandleFunc("GET /api/teachers", handlers.RequireRole(handlers.HandleGetTeachers, "admin"))
 	mux.HandleFunc("POST /api/teachers", handlers.RequireRole(handlers.HandleCreateTeacher, "admin"))
-	mux.HandleFunc("GET /api/students", handlers.RequireRole(handlers.HandleGetStudents, "admin"))
+	mux.HandleFunc("GET /api/students", handlers.RequireRole(handlers.HandleGetStudents, "admin", "teacher"))
 	mux.HandleFunc("POST /api/students", handlers.RequireRole(handlers.HandleCreateStudent, "admin"))
 
 	// Attendance endpoints

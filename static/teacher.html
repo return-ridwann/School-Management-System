@@ -19,51 +19,99 @@
         </div>
     </nav>
 
-    <div class="container my-5">
-        <div class="row">
-            <div class="col-12">
-                <div class="card shadow-sm border-0 mb-4">
-                    <div class="card-body p-4">
-                        <h2 class="h4 fw-bold mb-2">Teacher Dashboard</h2>
-                        <p class="text-muted mb-0">Welcome to the teacher portal. Classroom attendance and grading modules will appear here.</p>
+    <div class="container my-4">
+        <div id="alertBox"></div>
+
+        <!-- Attendance Section -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-bold">Daily Attendance</div>
+            <div class="card-body">
+                <div class="row g-3 align-items-end mb-3">
+                    <div class="col-md-5">
+                        <label for="attClassSelect" class="form-label">Class</label>
+                        <select class="form-select" id="attClassSelect">
+                            <option value="">Select class...</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="attDateInput" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="attDateInput">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" id="loadRosterBtn" class="btn btn-primary w-100">Load Roster</button>
                     </div>
                 </div>
 
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <div class="card shadow-sm border-0 h-100">
-                            <div class="card-body">
-                                <h3 class="h5 fw-bold">Attendance</h3>
-                                <p class="text-muted small">Mark and review daily student attendance records.</p>
-                            </div>
-                        </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-3" id="attendanceTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 100px;">Roll No.</th>
+                                <th>Student Name</th>
+                                <th style="width: 280px;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendanceTableBody">
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-3">Select a class and date, then click Load Roster.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="text-end">
+                    <button type="button" id="saveAttendanceBtn" class="btn btn-success d-none">Save Attendance</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Marks & Gradebook Section -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-bold">Exam Marks &amp; Gradebook</div>
+            <div class="card-body">
+                <div class="row g-3 align-items-end mb-3">
+                    <div class="col-md-5">
+                        <label for="marksSubjectSelect" class="form-label">Subject</label>
+                        <select class="form-select" id="marksSubjectSelect">
+                            <option value="">Select subject...</option>
+                        </select>
                     </div>
-                    <div class="col-md-6">
-                        <div class="card shadow-sm border-0 h-100">
-                            <div class="card-body">
-                                <h3 class="h5 fw-bold">Grading & Marks</h3>
-                                <p class="text-muted small">Enter and update midterm and final exam scores.</p>
-                            </div>
-                        </div>
+                    <div class="col-md-4">
+                        <label for="marksExamTypeSelect" class="form-label">Exam Type</label>
+                        <select class="form-select" id="marksExamTypeSelect">
+                            <option value="midterm">Midterm</option>
+                            <option value="final">Final</option>
+                        </select>
                     </div>
+                    <div class="col-md-3">
+                        <button type="button" id="loadMarksBtn" class="btn btn-primary w-100">Load Students &amp; Marks</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0" id="marksTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 100px;">Roll No.</th>
+                                <th>Student Name</th>
+                                <th style="width: 160px;">Score (0 - 100)</th>
+                                <th style="width: 120px;">Letter Grade</th>
+                                <th style="width: 100px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="marksTableBody">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">Select a subject and exam type, then click Load Students &amp; Marks.</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    <script src="/js/auth.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', async () => {
-            const user = await checkAuth('teacher');
-            if (user) {
-                const badge = document.getElementById('userNameDisplay');
-                if (badge) {
-                    badge.textContent = `${user.full_name} (${user.role})`;
-                }
-            }
-        });
-    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/teacher.js"></script>
 </body>
 </html>
-

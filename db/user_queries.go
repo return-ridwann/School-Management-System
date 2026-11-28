@@ -139,3 +139,20 @@ func GetStudents(classID int64) ([]models.Student, error) {
 	}
 	return students, nil
 }
+
+// fetch a single student profile by user_id
+func GetStudentByUserID(userID int64) (*models.Student, error) {
+	query := `
+		SELECT s.id, s.user_id, s.class_id, s.roll_number, COALESCE(s.guardian_phone, ''), u.full_name, u.email, c.name
+		FROM students s
+		JOIN users u ON s.user_id = u.id
+		JOIN classes c ON s.class_id = c.id
+		WHERE s.user_id = ?`
+
+	var s models.Student
+	err := DB.QueryRow(query, userID).Scan(&s.ID, &s.UserID, &s.ClassID, &s.RollNumber, &s.GuardianPhone, &s.FullName, &s.Email, &s.ClassName)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}

@@ -79,6 +79,11 @@ func main() {
 	mux.HandleFunc("GET /api/marks", handlers.RequireRole(handlers.HandleGetMarks, "admin", "teacher"))
 	mux.HandleFunc("POST /api/marks", handlers.RequireRole(handlers.HandleSaveMark, "admin", "teacher"))
 
+	// Notice board endpoints
+	mux.HandleFunc("GET /api/notices", handlers.RequireRole(handlers.HandleGetNotices, "admin", "teacher", "student"))
+	mux.HandleFunc("POST /api/notices", handlers.RequireRole(handlers.HandleCreateNotice, "admin", "teacher"))
+	mux.HandleFunc("DELETE /api/notices/{id}", handlers.RequireRole(handlers.HandleDeleteNotice, "admin"))
+
 	// Student portal endpoints
 	mux.HandleFunc("GET /api/my-profile", handlers.RequireRole(handlers.HandleGetMyProfile, "student"))
 	mux.HandleFunc("GET /api/my-attendance", handlers.RequireRole(handlers.HandleGetMyAttendance, "student"))

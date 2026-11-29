@@ -79,11 +79,12 @@ type Mark struct {
 
 // Notice represents a school announcement
 type Notice struct {
-	ID        int64  `json:"id" db:"id"`
-	Title     string `json:"title" db:"title"`
-	Content   string `json:"content" db:"content"`
-	AuthorID  int64  `json:"author_id" db:"author_id"`
-	CreatedAt string `json:"created_at" db:"created_at"`
+	ID         int64  `json:"id" db:"id"`
+	Title      string `json:"title" db:"title"`
+	Content    string `json:"content" db:"content"`
+	AuthorID   int64  `json:"author_id" db:"author_id"`
+	AuthorName string `json:"author_name,omitempty" db:"author_name"`
+	CreatedAt  string `json:"created_at" db:"created_at"`
 }
 
 // combines student record with user and class info

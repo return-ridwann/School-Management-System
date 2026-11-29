@@ -108,10 +108,47 @@
                 </div>
             </div>
         </div>
+
+        <!-- Notice Board Section -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-header bg-white fw-bold">Notice Board</div>
+            <div class="card-body">
+                <!-- published notices -->
+                <div class="list-group mb-4" id="noticeList">
+                    <div class="list-group-item text-center text-muted py-3">Loading notices...</div>
+                </div>
+
+                <!-- post a new notice -->
+                <div class="border-top pt-3">
+                    <h3 class="h6 fw-bold mb-3">Post a New Notice</h3>
+                    <div id="noticeAlert"></div>
+                    <form id="postNoticeForm">
+                        <div class="mb-3">
+                            <label for="noticeTitleInput" class="form-label">Title</label>
+                            <input type="text" class="form-control" id="noticeTitleInput" placeholder="e.g. Homework reminder" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="noticeContentInput" class="form-label">Content</label>
+                            <textarea class="form-control" id="noticeContentInput" rows="4" placeholder="Write the notice..." required></textarea>
+                        </div>
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-primary">Post Notice</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/auth.js"></script>
     <script src="/js/teacher.js"></script>
+    <script src="/js/notices.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            setupNoticeForm('postNoticeForm', 'noticeTitleInput', 'noticeContentInput', false);
+            loadNotices(false);
+        });
+    </script>
 </body>
 </html>

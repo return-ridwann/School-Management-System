@@ -316,3 +316,60 @@ func GetMarksByStudentID(studentID int64) ([]models.Mark, error) {
 	}
 	return marks, nil
 }
+
+// insert a new notice and return its id
+func CreateNotice(title string, content string, authorID int64) (int64, error) {
+	query := "INSERT INTO notices (title, content, author_id) VALUES (?, ?, ?)"
+	res, err := DB.Exec(query, title, content, authorID)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// fetch all notices with author name, newest first
+func GetAllNotices() ([]models.Notice, error) {
+	query := `
+		SELECT n.id, n.title, n.content, n.author_id, u.full_name, COALESCE(n.created_at, '')
+		FROM notices n
+		JOIN users u ON n.author_id = u.id
+		ORDER BY n.created_at DESC, n.id DESC`
+
+	rows, err := DB.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	notices := []models.Notice{}
+	for rows.Next() {
+		var n models.Notice
+		err := rows.Scan(&n.ID, &n.Title, &n.Content, &n.AuthorID, &n.AuthorName, &n.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		notices = append(notices, n)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return notices, nil
+}
+
+// delete a notice by id
+func DeleteNotice(id int64) error {
+	res, err := DB.Exec("DELETE FROM notices WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return fmt.Errorf("notice not found: %w", sql.ErrNoRows)
+	}
+	return nil
+}

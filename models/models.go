@@ -28,11 +28,13 @@ type Student struct {
 
 // Subject represents a course subject
 type Subject struct {
-	ID        int64  `json:"id" db:"id"`
-	Name      string `json:"name" db:"name"`
-	Code      string `json:"code" db:"code"`
-	ClassID   int64  `json:"class_id" db:"class_id"`
-	TeacherID int64  `json:"teacher_id" db:"teacher_id"`
+	ID          int64  `json:"id" db:"id"`
+	Name        string `json:"name" db:"name"`
+	Code        string `json:"code" db:"code"`
+	ClassID     int64  `json:"class_id" db:"class_id"`
+	TeacherID   int64  `json:"teacher_id" db:"teacher_id"`
+	ClassName   string `json:"class_name,omitempty" db:"class_name"`
+	TeacherName string `json:"teacher_name,omitempty" db:"teacher_name"`
 }
 
 // Attendance represents a daily attendance entry

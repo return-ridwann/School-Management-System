@@ -22,6 +22,42 @@
     <div class="container my-4">
         <div id="alertBox"></div>
 
+        <!-- Summary cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Students</div>
+                        <div class="h3 fw-bold mb-0" id="statStudents">-</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Teachers</div>
+                        <div class="h3 fw-bold mb-0" id="statTeachers">-</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Classes</div>
+                        <div class="h3 fw-bold mb-0" id="statClasses">-</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Today's Attendance %</div>
+                        <div class="h3 fw-bold mb-0" id="statAttendance">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="academics-tab" data-bs-toggle="tab" data-bs-target="#academics-pane" type="button" role="tab" aria-controls="academics-pane" aria-selected="true">

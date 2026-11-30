@@ -31,9 +31,9 @@ function formatNoticeDate(value) {
     return d.toLocaleString();
 }
 
-// load notices into #noticeList
+// load notices into #noticeList (admin/teacher) or #noticesList (student)
 async function loadNotices(canDelete) {
-    const list = document.getElementById('noticeList');
+    const list = document.getElementById('noticeList') || document.getElementById('noticesList');
     if (!list) {
         return;
     }

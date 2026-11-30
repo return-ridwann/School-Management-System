@@ -17,12 +17,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('studentClassFilter').addEventListener('change', loadStudents);
 
     await Promise.all([
+        loadStats(),
         loadClasses(),
         loadTeachers(),
         loadSubjects(),
         loadStudents()
     ]);
 });
+
+// fill the summary cards at the top
+async function loadStats() {
+    try {
+        const res = await fetch('/api/stats');
+        const stats = await res.json();
+        if (!res.ok) {
+            showAlert(stats.error || 'Failed to load dashboard stats', 'danger');
+            return;
+        }
+
+        document.getElementById('statStudents').textContent = stats.total_students;
+        document.getElementById('statTeachers').textContent = stats.total_teachers;
+        document.getElementById('statClasses').textContent = stats.total_classes;
+        document.getElementById('statAttendance').textContent = stats.today_attendance_rate.toFixed(1) + '%';
+    } catch (err) {
+        console.error('Error loading stats:', err);
+        showAlert('Network error while loading dashboard stats', 'danger');
+    }
+}
 
 function showAlert(message, type = 'success') {
     const alertBox = document.getElementById('alertBox');
@@ -184,7 +205,7 @@ async function handleCreateClass(e) {
         nameInput.value = '';
         roomInput.value = '';
         showAlert(`Class "${data.name}" created successfully.`, 'success');
-        await loadClasses();
+        await Promise.all([loadClasses(), loadStats()]);
     } catch (err) {
         console.error('Error creating class:', err);
         showAlert('Network error while creating class', 'danger');
@@ -242,7 +263,7 @@ async function deleteClass(id) {
         }
 
         showAlert('Class deleted successfully.', 'success');
-        await Promise.all([loadClasses(), loadSubjects()]);
+        await Promise.all([loadClasses(), loadSubjects(), loadStats()]);
     } catch (err) {
         console.error('Error deleting class:', err);
         showAlert('Network error while deleting class', 'danger');
@@ -297,7 +318,7 @@ async function handleCreateTeacher(e) {
         emailInput.value = '';
         passwordInput.value = '';
         showAlert(`Teacher "${data.full_name}" registered successfully.`, 'success');
-        await loadTeachers();
+        await Promise.all([loadTeachers(), loadStats()]);
     } catch (err) {
         console.error('Error registering teacher:', err);
         showAlert('Network error while registering teacher', 'danger');
@@ -376,7 +397,7 @@ async function handleCreateStudent(e) {
         rollInput.value = '';
         phoneInput.value = '';
         showAlert(`Student "${data.full_name}" registered successfully.`, 'success');
-        await loadStudents();
+        await Promise.all([loadStudents(), loadStats()]);
     } catch (err) {
         console.error('Error registering student:', err);
         showAlert('Network error while registering student', 'danger');

@@ -24,6 +24,9 @@ type Student struct {
 	ClassID       int64  `json:"class_id" db:"class_id"`
 	RollNumber    int    `json:"roll_number" db:"roll_number"`
 	GuardianPhone string `json:"guardian_phone" db:"guardian_phone"`
+	FullName      string `json:"full_name,omitempty" db:"full_name"`
+	Email         string `json:"email,omitempty" db:"email"`
+	ClassName     string `json:"class_name,omitempty" db:"class_name"`
 }
 
 // Subject represents a course subject

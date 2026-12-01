@@ -65,6 +65,12 @@ func main() {
 	mux.HandleFunc("POST /api/subjects", handlers.RequireRole(handlers.HandleCreateSubject, "admin"))
 	mux.HandleFunc("DELETE /api/subjects/{id}", handlers.RequireRole(handlers.HandleDeleteSubject, "admin"))
 
+	// Teacher & Student registration endpoints
+	mux.HandleFunc("GET /api/teachers", handlers.RequireRole(handlers.HandleGetTeachers, "admin"))
+	mux.HandleFunc("POST /api/teachers", handlers.RequireRole(handlers.HandleCreateTeacher, "admin"))
+	mux.HandleFunc("GET /api/students", handlers.RequireRole(handlers.HandleGetStudents, "admin"))
+	mux.HandleFunc("POST /api/students", handlers.RequireRole(handlers.HandleCreateStudent, "admin"))
+
 	// redirect root to login page
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login.html", http.StatusSeeOther)

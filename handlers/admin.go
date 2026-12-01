@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"sms/db"
 	"sms/models"
@@ -43,7 +44,7 @@ type createStudentRequest struct {
 func HandleGetClasses(w http.ResponseWriter, r *http.Request) {
 	classes, err := db.GetAllClasses()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to fetch classes")
+		writeJSONError(w, http.StatusInternalServerError, "failed to fetch classes")
 		return
 	}
 	writeJSON(w, http.StatusOK, classes)
@@ -53,20 +54,24 @@ func HandleGetClasses(w http.ResponseWriter, r *http.Request) {
 func HandleCreateClass(w http.ResponseWriter, r *http.Request) {
 	var req createClassRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.Name = strings.TrimSpace(req.Name)
 	req.RoomNumber = strings.TrimSpace(req.RoomNumber)
-	if req.Name == "" || req.RoomNumber == "" {
-		writeError(w, http.StatusBadRequest, "name and room_number are required")
+	if !isNonEmpty(req.Name) {
+		writeJSONError(w, http.StatusBadRequest, "class name is required")
+		return
+	}
+	if !isNonEmpty(req.RoomNumber) {
+		writeJSONError(w, http.StatusBadRequest, "room number is required")
 		return
 	}
 
 	id, err := db.CreateClass(req.Name, req.RoomNumber)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to create class: "+err.Error())
+		writeDBError(w, err, "failed to create class")
 		return
 	}
 
@@ -81,16 +86,20 @@ func HandleCreateClass(w http.ResponseWriter, r *http.Request) {
 func HandleDeleteClass(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid class id")
+		writeJSONError(w, http.StatusBadRequest, "invalid class id")
 		return
 	}
 
 	if err := db.DeleteClass(int64(id)); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "class not found")
+			writeJSONError(w, http.StatusNotFound, "class not found")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "failed to delete class: "+err.Error())
+		if isForeignKeyError(err) {
+			writeJSONError(w, http.StatusBadRequest, "cannot delete this class because students are still assigned to it")
+			return
+		}
+		writeDBError(w, err, "failed to delete class")
 		return
 	}
 
@@ -104,7 +113,7 @@ func HandleGetSubjects(w http.ResponseWriter, r *http.Request) {
 	if classIDParam != "" {
 		parsed, err := strconv.Atoi(classIDParam)
 		if err != nil || parsed <= 0 {
-			writeError(w, http.StatusBadRequest, "invalid class_id query parameter")
+			writeJSONError(w, http.StatusBadRequest, "invalid class_id query parameter")
 			return
 		}
 		classID = int64(parsed)
@@ -112,7 +121,7 @@ func HandleGetSubjects(w http.ResponseWriter, r *http.Request) {
 
 	subjects, err := db.GetSubjects(classID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to fetch subjects")
+		writeJSONError(w, http.StatusInternalServerError, "failed to fetch subjects")
 		return
 	}
 	writeJSON(w, http.StatusOK, subjects)
@@ -122,20 +131,32 @@ func HandleGetSubjects(w http.ResponseWriter, r *http.Request) {
 func HandleCreateSubject(w http.ResponseWriter, r *http.Request) {
 	var req createSubjectRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.Name = strings.TrimSpace(req.Name)
 	req.Code = strings.TrimSpace(req.Code)
-	if req.Name == "" || req.Code == "" || req.ClassID <= 0 || req.TeacherID <= 0 {
-		writeError(w, http.StatusBadRequest, "name, code, class_id, and teacher_id are required")
+	if !isNonEmpty(req.Name) {
+		writeJSONError(w, http.StatusBadRequest, "subject name is required")
+		return
+	}
+	if !isNonEmpty(req.Code) {
+		writeJSONError(w, http.StatusBadRequest, "subject code is required")
+		return
+	}
+	if req.ClassID <= 0 || req.TeacherID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "please select a class and a teacher")
 		return
 	}
 
 	id, err := db.CreateSubject(req.Name, req.Code, req.ClassID, req.TeacherID)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to create subject: "+err.Error())
+		if isForeignKeyError(err) {
+			writeJSONError(w, http.StatusBadRequest, "selected class or teacher does not exist")
+			return
+		}
+		writeDBError(w, err, "failed to create subject")
 		return
 	}
 
@@ -152,16 +173,16 @@ func HandleCreateSubject(w http.ResponseWriter, r *http.Request) {
 func HandleDeleteSubject(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid subject id")
+		writeJSONError(w, http.StatusBadRequest, "invalid subject id")
 		return
 	}
 
 	if err := db.DeleteSubject(int64(id)); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "subject not found")
+			writeJSONError(w, http.StatusNotFound, "subject not found")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "failed to delete subject: "+err.Error())
+		writeDBError(w, err, "failed to delete subject")
 		return
 	}
 
@@ -172,7 +193,7 @@ func HandleDeleteSubject(w http.ResponseWriter, r *http.Request) {
 func HandleGetTeachers(w http.ResponseWriter, r *http.Request) {
 	teachers, err := db.GetAllTeachers()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to fetch teachers")
+		writeJSONError(w, http.StatusInternalServerError, "failed to fetch teachers")
 		return
 	}
 	writeJSON(w, http.StatusOK, teachers)
@@ -182,20 +203,20 @@ func HandleGetTeachers(w http.ResponseWriter, r *http.Request) {
 func HandleCreateTeacher(w http.ResponseWriter, r *http.Request) {
 	var req createTeacherRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.FullName = strings.TrimSpace(req.FullName)
 	req.Email = strings.TrimSpace(req.Email)
-	if req.FullName == "" || req.Email == "" || req.Password == "" {
-		writeError(w, http.StatusBadRequest, "full_name, email, and password are required")
+	if msg := validateAccountFields(req.FullName, req.Email, req.Password); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
 		return
 	}
 
 	id, err := db.CreateTeacher(req.FullName, req.Email, req.Password)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to create teacher: "+err.Error())
+		writeDBError(w, err, "failed to create teacher")
 		return
 	}
 
@@ -214,7 +235,7 @@ func HandleGetStudents(w http.ResponseWriter, r *http.Request) {
 	if classIDParam != "" {
 		parsed, err := strconv.Atoi(classIDParam)
 		if err != nil || parsed <= 0 {
-			writeError(w, http.StatusBadRequest, "invalid class_id query parameter")
+			writeJSONError(w, http.StatusBadRequest, "invalid class_id query parameter")
 			return
 		}
 		classID = int64(parsed)
@@ -222,7 +243,7 @@ func HandleGetStudents(w http.ResponseWriter, r *http.Request) {
 
 	students, err := db.GetStudents(classID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to fetch students")
+		writeJSONError(w, http.StatusInternalServerError, "failed to fetch students")
 		return
 	}
 	writeJSON(w, http.StatusOK, students)
@@ -232,21 +253,33 @@ func HandleGetStudents(w http.ResponseWriter, r *http.Request) {
 func HandleCreateStudent(w http.ResponseWriter, r *http.Request) {
 	var req createStudentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.FullName = strings.TrimSpace(req.FullName)
 	req.Email = strings.TrimSpace(req.Email)
 	req.GuardianPhone = strings.TrimSpace(req.GuardianPhone)
-	if req.FullName == "" || req.Email == "" || req.Password == "" || req.ClassID <= 0 || req.RollNumber <= 0 {
-		writeError(w, http.StatusBadRequest, "full_name, email, password, class_id, and roll_number are required")
+	if msg := validateAccountFields(req.FullName, req.Email, req.Password); msg != "" {
+		writeJSONError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if req.ClassID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "please select a class")
+		return
+	}
+	if req.RollNumber <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "roll number must be greater than 0")
 		return
 	}
 
 	studentID, err := db.CreateStudent(req.FullName, req.Email, req.Password, req.ClassID, req.RollNumber, req.GuardianPhone)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "failed to create student: "+err.Error())
+		if isForeignKeyError(err) {
+			writeJSONError(w, http.StatusBadRequest, "selected class does not exist")
+			return
+		}
+		writeDBError(w, err, "failed to create student")
 		return
 	}
 
@@ -258,4 +291,35 @@ func HandleCreateStudent(w http.ResponseWriter, r *http.Request) {
 		FullName:      req.FullName,
 		Email:         req.Email,
 	})
+}
+
+// shared checks for new teacher and student accounts, returns "" if ok
+func validateAccountFields(fullName string, email string, password string) string {
+	if !isNonEmpty(fullName) {
+		return "full name is required"
+	}
+	if !isNonEmpty(email) {
+		return "email is required"
+	}
+	if !isValidEmail(email) {
+		return "please enter a valid email address"
+	}
+	if !isNonEmpty(password) {
+		return "password is required"
+	}
+	if len(password) < minPasswordLength {
+		return "password must be at least 6 characters"
+	}
+	return ""
+}
+
+// return dashboard summary numbers
+func HandleGetStats(w http.ResponseWriter, r *http.Request) {
+	today := time.Now().Format("2006-01-02")
+	stats, err := db.GetDashboardStats(today)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "failed to fetch dashboard stats")
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,18 +44,28 @@ type loginRequest struct {
 func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.Email = strings.TrimSpace(req.Email)
+	if !isNonEmpty(req.Email) || req.Password == "" {
+		writeJSONError(w, http.StatusBadRequest, "email and password are required")
+		return
+	}
+	if !isValidEmail(req.Email) {
+		writeJSONError(w, http.StatusBadRequest, "please enter a valid email address")
 		return
 	}
 
 	user, err := db.GetUserByEmail(req.Email)
 	if err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		writeJSONError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		writeError(w, http.StatusUnauthorized, "invalid email or password")
+		writeJSONError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
@@ -138,7 +149,7 @@ func RequireRole(next http.HandlerFunc, allowedRoles ...string) http.HandlerFunc
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, ok := GetSessionFromRequest(r)
 		if !ok {
-			writeError(w, http.StatusUnauthorized, "Unauthorized: please log in")
+			writeJSONError(w, http.StatusUnauthorized, "Unauthorized: please log in")
 			return
 		}
 
@@ -149,7 +160,7 @@ func RequireRole(next http.HandlerFunc, allowedRoles ...string) http.HandlerFunc
 			}
 		}
 
-		writeError(w, http.StatusForbidden, "Forbidden: insufficient permissions")
+		writeJSONError(w, http.StatusForbidden, "Forbidden: insufficient permissions")
 	}
 }
 
@@ -157,7 +168,7 @@ func RequireRole(next http.HandlerFunc, allowedRoles ...string) http.HandlerFunc
 func HandleMe(w http.ResponseWriter, r *http.Request) {
 	sess, ok := GetSessionFromRequest(r)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 

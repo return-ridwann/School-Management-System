@@ -20,7 +20,7 @@ type createNoticeRequest struct {
 func HandleGetNotices(w http.ResponseWriter, r *http.Request) {
 	notices, err := db.GetAllNotices()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load notices")
+		writeJSONError(w, http.StatusInternalServerError, "failed to load notices")
 		return
 	}
 	writeJSON(w, http.StatusOK, notices)
@@ -30,26 +30,30 @@ func HandleGetNotices(w http.ResponseWriter, r *http.Request) {
 func HandleCreateNotice(w http.ResponseWriter, r *http.Request) {
 	sess, ok := GetSessionFromRequest(r)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
 	var req createNoticeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	title := strings.TrimSpace(req.Title)
 	content := strings.TrimSpace(req.Content)
-	if title == "" || content == "" {
-		writeError(w, http.StatusBadRequest, "title and content are required")
+	if !isNonEmpty(title) {
+		writeJSONError(w, http.StatusBadRequest, "notice title is required")
+		return
+	}
+	if !isNonEmpty(content) {
+		writeJSONError(w, http.StatusBadRequest, "notice content is required")
 		return
 	}
 
 	id, err := db.CreateNotice(title, content, int64(sess.UserID))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to create notice")
+		writeDBError(w, err, "failed to create notice")
 		return
 	}
 
@@ -63,16 +67,16 @@ func HandleCreateNotice(w http.ResponseWriter, r *http.Request) {
 func HandleDeleteNotice(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "invalid notice id")
+		writeJSONError(w, http.StatusBadRequest, "invalid notice id")
 		return
 	}
 
 	if err := db.DeleteNotice(int64(id)); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "notice not found")
+			writeJSONError(w, http.StatusNotFound, "notice not found")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "failed to delete notice")
+		writeDBError(w, err, "failed to delete notice")
 		return
 	}
 

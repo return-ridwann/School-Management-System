@@ -13,17 +13,17 @@ import (
 func getLoggedInStudent(w http.ResponseWriter, r *http.Request) (*models.Student, bool) {
 	sess, ok := GetSessionFromRequest(r)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+		writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return nil, false
 	}
 
 	student, err := db.GetStudentByUserID(int64(sess.UserID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "student profile not found")
+			writeJSONError(w, http.StatusNotFound, "student profile not found")
 			return nil, false
 		}
-		writeError(w, http.StatusInternalServerError, "failed to load student profile")
+		writeJSONError(w, http.StatusInternalServerError, "failed to load student profile")
 		return nil, false
 	}
 	return student, true
@@ -47,7 +47,7 @@ func HandleGetMyAttendance(w http.ResponseWriter, r *http.Request) {
 
 	records, percentage, presentDays, totalDays, err := db.GetAttendanceByStudentID(student.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load attendance")
+		writeJSONError(w, http.StatusInternalServerError, "failed to load attendance")
 		return
 	}
 
@@ -68,7 +68,7 @@ func HandleGetMyMarks(w http.ResponseWriter, r *http.Request) {
 
 	marks, err := db.GetMarksByStudentID(student.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to load marks")
+		writeJSONError(w, http.StatusInternalServerError, "failed to load marks")
 		return
 	}
 

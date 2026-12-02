@@ -49,6 +49,21 @@ type Attendance struct {
 	MarkedBy  int64  `json:"marked_by" db:"marked_by"`
 }
 
+// AttendanceRecord represents a student's attendance for a specific date
+type AttendanceRecord struct {
+	StudentID  int64  `json:"student_id" db:"student_id"`
+	RollNumber int    `json:"roll_number,omitempty" db:"roll_number"`
+	FullName   string `json:"full_name,omitempty" db:"full_name"`
+	Date       string `json:"date,omitempty" db:"date"`
+	Status     string `json:"status" db:"status"`
+}
+
+// SaveAttendanceRequest represents the payload for saving class attendance
+type SaveAttendanceRequest struct {
+	Date    string             `json:"date"`
+	Records []AttendanceRecord `json:"records"`
+}
+
 // Mark represents an exam score
 type Mark struct {
 	ID        int64   `json:"id" db:"id"`

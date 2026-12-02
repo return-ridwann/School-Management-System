@@ -121,3 +121,64 @@ func DeleteSubject(id int64) error {
 	}
 	return nil
 }
+
+// get class attendance for a date
+func GetAttendanceByClassAndDate(classID int64, date string) ([]models.AttendanceRecord, error) {
+	query := `
+		SELECT s.id, s.roll_number, u.full_name, COALESCE(a.status, '')
+		FROM students s
+		JOIN users u ON s.user_id = u.id
+		LEFT JOIN attendance a ON a.student_id = s.id AND a.date = ?
+		WHERE s.class_id = ?
+		ORDER BY s.roll_number ASC`
+
+	rows, err := DB.Query(query, date, classID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	records := []models.AttendanceRecord{}
+	for rows.Next() {
+		var rec models.AttendanceRecord
+		if err := rows.Scan(&rec.StudentID, &rec.RollNumber, &rec.FullName, &rec.Status); err != nil {
+			return nil, err
+		}
+		rec.Date = date
+		records = append(records, rec)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+// save or update attendance records for a date inside a transaction
+func SaveAttendanceBatch(date string, markedBy int64, records []models.AttendanceRecord) error {
+	tx, err := DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	upsertSQL := `
+		INSERT INTO attendance (student_id, date, status, marked_by)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(student_id, date) DO UPDATE SET status = excluded.status, marked_by = excluded.marked_by`
+
+	for _, rec := range records {
+		if rec.StudentID <= 0 {
+			return fmt.Errorf("invalid student_id: %d", rec.StudentID)
+		}
+		if rec.Status != "present" && rec.Status != "absent" && rec.Status != "late" {
+			return fmt.Errorf("invalid attendance status: %s", rec.Status)
+		}
+
+		if _, err := tx.Exec(upsertSQL, rec.StudentID, date, rec.Status, markedBy); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}

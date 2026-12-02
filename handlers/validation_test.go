@@ -142,3 +142,29 @@ func TestCreateTeacherValidationAndDuplicate(t *testing.T) {
 		t.Errorf("unexpected duplicate email message: %q", msg)
 	}
 }
+
+func TestIsValidGuardianPhone(t *testing.T) {
+	valid := []string{"01712345678", "00000000000", "  01712345678  "}
+	for _, p := range valid {
+		if !isValidGuardianPhone(p) {
+			t.Errorf("expected %q to be valid", p)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"           ",
+		"0171234567",   
+		"017123456789", 
+		"0171234567a",
+		"01712-45678",
+		"+8801712345",
+		"0171234 678",
+		"০১৭১২৩৪৫৬৭৮", 
+	}
+	for _, p := range invalid {
+		if isValidGuardianPhone(p) {
+			t.Errorf("expected %q to be invalid", p)
+		}
+	}
+}

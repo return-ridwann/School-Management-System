@@ -91,3 +91,17 @@ func writeDBError(w http.ResponseWriter, err error, fallback string) {
 	log.Println(fallback+":", err)
 	writeJSONError(w, http.StatusInternalServerError, fallback)
 }
+
+// exactly 11 digits
+func isValidGuardianPhone(phone string) bool {
+	cleaned := strings.TrimSpace(phone)
+	if len(cleaned) != 11 {
+		return false
+	}
+	for i := 0; i < len(cleaned); i++ {
+		if cleaned[i] < '0' || cleaned[i] > '9' {
+			return false
+		}
+	}
+	return true
+}

@@ -12,11 +12,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('createClassForm').addEventListener('submit', handleCreateClass);
     document.getElementById('createSubjectForm').addEventListener('submit', handleCreateSubject);
     document.getElementById('subjectFilterClassSelect').addEventListener('change', loadSubjects);
+    document.getElementById('createTeacherForm').addEventListener('submit', handleCreateTeacher);
+    document.getElementById('createStudentForm').addEventListener('submit', handleCreateStudent);
+    document.getElementById('studentClassFilter').addEventListener('change', loadStudents);
 
     await Promise.all([
         loadClasses(),
-        loadTeachersDropdown(),
-        loadSubjects()
+        loadTeachers(),
+        loadSubjects(),
+        loadStudents()
     ]);
 });
 
@@ -48,7 +52,10 @@ async function loadClasses() {
         const tbody = document.getElementById('classesTableBody');
         const subjectClassSelect = document.getElementById('subjectClassSelect');
         const filterClassSelect = document.getElementById('subjectFilterClassSelect');
-        const previousFilter = filterClassSelect.value;
+        const studentClassSelect = document.getElementById('studentClassSelect');
+        const studentClassFilter = document.getElementById('studentClassFilter');
+        const previousSubjectFilter = filterClassSelect.value;
+        const previousStudentFilter = studentClassFilter.value;
 
         if (!classes || classes.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No classes found.</td></tr>';
@@ -65,25 +72,43 @@ async function loadClasses() {
             `).join('');
         }
 
-        subjectClassSelect.innerHTML = '<option value="">Select class...</option>' +
+        const classSelectOptions = '<option value="">Select class...</option>' +
             classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (Room ${escapeHtml(c.room_number)})</option>`).join('');
+        subjectClassSelect.innerHTML = classSelectOptions;
+        studentClassSelect.innerHTML = classSelectOptions;
 
-        filterClassSelect.innerHTML = '<option value="">All Classes</option>' +
+        const filterOptions = '<option value="">All Classes</option>' +
             classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
-        filterClassSelect.value = previousFilter;
+        filterClassSelect.innerHTML = filterOptions;
+        filterClassSelect.value = previousSubjectFilter;
+        studentClassFilter.innerHTML = filterOptions;
+        studentClassFilter.value = previousStudentFilter;
     } catch (err) {
         console.error('Error loading classes:', err);
         showAlert('Network error while loading classes', 'danger');
     }
 }
 
-async function loadTeachersDropdown() {
+async function loadTeachers() {
     try {
         const res = await fetch('/api/teachers');
         const teachers = await res.json();
         if (!res.ok) {
             showAlert(teachers.error || 'Failed to load teachers', 'danger');
             return;
+        }
+
+        const tbody = document.getElementById('teachersTableBody');
+        if (!teachers || teachers.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No teachers registered yet.</td></tr>';
+        } else {
+            tbody.innerHTML = teachers.map(t => `
+                <tr>
+                    <td>${t.id}</td>
+                    <td>${escapeHtml(t.full_name)}</td>
+                    <td>${escapeHtml(t.email)}</td>
+                </tr>
+            `).join('');
         }
 
         const select = document.getElementById('subjectTeacherSelect');
@@ -239,6 +264,122 @@ async function deleteSubject(id) {
     } catch (err) {
         console.error('Error deleting subject:', err);
         showAlert('Network error while deleting subject', 'danger');
+    }
+}
+
+async function handleCreateTeacher(e) {
+    e.preventDefault();
+
+    const nameInput = document.getElementById('teacherNameInput');
+    const emailInput = document.getElementById('teacherEmailInput');
+    const passwordInput = document.getElementById('teacherPasswordInput');
+
+    const payload = {
+        full_name: nameInput.value.trim(),
+        email: emailInput.value.trim(),
+        password: passwordInput.value
+    };
+
+    try {
+        const res = await fetch('/api/teachers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to register teacher', 'danger');
+            return;
+        }
+
+        nameInput.value = '';
+        emailInput.value = '';
+        passwordInput.value = '';
+        showAlert(`Teacher "${data.full_name}" registered successfully.`, 'success');
+        await loadTeachers();
+    } catch (err) {
+        console.error('Error registering teacher:', err);
+        showAlert('Network error while registering teacher', 'danger');
+    }
+}
+
+async function loadStudents() {
+    try {
+        const classId = document.getElementById('studentClassFilter').value;
+        const url = classId ? `/api/students?class_id=${encodeURIComponent(classId)}` : '/api/students';
+
+        const res = await fetch(url);
+        const students = await res.json();
+        if (!res.ok) {
+            showAlert(students.error || 'Failed to load students', 'danger');
+            return;
+        }
+
+        const tbody = document.getElementById('studentsTableBody');
+        if (!students || students.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No students found.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = students.map(s => `
+            <tr>
+                <td>${s.roll_number}</td>
+                <td>${escapeHtml(s.full_name)}</td>
+                <td>${escapeHtml(s.email)}</td>
+                <td>${escapeHtml(s.class_name)}</td>
+                <td>${escapeHtml(s.guardian_phone || '-')}</td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        console.error('Error loading students:', err);
+        showAlert('Network error while loading students', 'danger');
+    }
+}
+
+async function handleCreateStudent(e) {
+    e.preventDefault();
+
+    const nameInput = document.getElementById('studentNameInput');
+    const emailInput = document.getElementById('studentEmailInput');
+    const passwordInput = document.getElementById('studentPasswordInput');
+    const classSelect = document.getElementById('studentClassSelect');
+    const rollInput = document.getElementById('studentRollInput');
+    const phoneInput = document.getElementById('studentPhoneInput');
+
+    const payload = {
+        full_name: nameInput.value.trim(),
+        email: emailInput.value.trim(),
+        password: passwordInput.value,
+        class_id: parseInt(classSelect.value, 10),
+        roll_number: parseInt(rollInput.value, 10),
+        guardian_phone: phoneInput.value.trim()
+    };
+
+    try {
+        const res = await fetch('/api/students', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to register student', 'danger');
+            return;
+        }
+
+        nameInput.value = '';
+        emailInput.value = '';
+        passwordInput.value = '';
+        classSelect.value = '';
+        rollInput.value = '';
+        phoneInput.value = '';
+        showAlert(`Student "${data.full_name}" registered successfully.`, 'success');
+        await loadStudents();
+    } catch (err) {
+        console.error('Error registering student:', err);
+        showAlert('Network error while registering student', 'danger');
     }
 }
 

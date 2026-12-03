@@ -2,6 +2,8 @@ package db
 
 import (
 	"database/sql"
+	"errors"
+	"fmt"
 
 	"golang.org/x/crypto/bcrypt"
 	"sms/models"
@@ -155,4 +157,137 @@ func GetStudentByUserID(userID int64) (*models.Student, error) {
 		return nil, err
 	}
 	return &s, nil
+}
+
+// returned when a teacher still teaches subjects and can't be deleted
+var ErrTeacherHasSubjects = errors.New("teacher is still assigned to subjects")
+
+// update a teacher's name and email
+func UpdateTeacher(teacherID int64, fullName, email string) error {
+	query := "UPDATE users SET full_name = ?, email = ? WHERE id = ? AND role = 'teacher'"
+	res, err := DB.Exec(query, fullName, email, teacherID)
+	if err != nil {
+		return err
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// delete a teacher and clean up rows that point at them
+// a teacher who still has subjects is refused instead
+func DeleteTeacher(teacherID int64) error {
+	tx, err := DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var role string
+	err = tx.QueryRow("SELECT role FROM users WHERE id = ?", teacherID).Scan(&role)
+	if err != nil {
+		return err 
+	}
+	if role != "teacher" {
+		return sql.ErrNoRows
+	}
+
+	var subjectCount int
+	if err := tx.QueryRow("SELECT COUNT(*) FROM subjects WHERE teacher_id = ?", teacherID).Scan(&subjectCount); err != nil {
+		return err
+	}
+	if subjectCount > 0 {
+		return ErrTeacherHasSubjects
+	}
+
+	// notices posted by this teacher go away with them
+	if _, err := tx.Exec("DELETE FROM notices WHERE author_id = ?", teacherID); err != nil {
+		return err
+	}
+
+	// keep the students' attendance history, credit it to the admin instead
+	var adminID int64
+	err = tx.QueryRow("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").Scan(&adminID)
+	if err != nil {
+		return fmt.Errorf("no admin account to take over attendance records: %w", err)
+	}
+	if _, err := tx.Exec("UPDATE attendance SET marked_by = ? WHERE marked_by = ?", adminID, teacherID); err != nil {
+		return err
+	}
+
+	res, err := tx.Exec("DELETE FROM users WHERE id = ? AND role = 'teacher'", teacherID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return tx.Commit()
+}
+
+// find the user account behind a student profile
+func GetStudentUserID(studentID int64) (int64, error) {
+	var userID int64
+	err := DB.QueryRow("SELECT user_id FROM students WHERE id = ?", studentID).Scan(&userID)
+	return userID, err
+}
+
+// update a student's account and profile together
+func UpdateStudent(studentID, classID, rollNumber int64, fullName, email, guardianPhone string) error {
+	userID, err := GetStudentUserID(studentID)
+	if err != nil {
+		return err 
+	}
+
+	tx, err := DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	_, err = tx.Exec("UPDATE users SET full_name = ?, email = ? WHERE id = ? AND role = 'student'",
+		fullName, email, userID)
+	if err != nil {
+		return err
+	}
+
+	_, err = tx.Exec("UPDATE students SET class_id = ?, roll_number = ?, guardian_phone = ? WHERE id = ?",
+		classID, rollNumber, guardianPhone, studentID)
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+// delete a student
+func DeleteStudent(studentID int64) error {
+	userID, err := GetStudentUserID(studentID)
+	if err != nil {
+		return err 
+	}
+
+	res, err := DB.Exec("DELETE FROM users WHERE id = ? AND role = 'student'", userID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

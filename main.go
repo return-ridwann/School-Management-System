@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,52 +9,20 @@ import (
 	"sms/handlers"
 )
 
-// send JSON response
-func writeJSON(w http.ResponseWriter, status int, data any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Println("writeJSON error:", err)
-	}
-}
-
-// check if server and db are healthy
-func handleHealth(w http.ResponseWriter, r *http.Request) {
-	if err := db.DB.Ping(); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{
-			"status": "error",
-			"db":     "disconnected",
-		})
-		return
-	}
-
-	writeJSON(w, http.StatusOK, map[string]string{
-		"status": "ok",
-		"db":     "connected",
-	})
-}
-
-func main() {
-	// connect to sqlite database
-	if err := db.InitDB("school.db"); err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
-	}
-	defer db.DB.Close()
-
-	// seed default admin if needed
-	if err := db.SeedAdmin(db.DB); err != nil {
-		log.Fatalf("Failed to seed admin: %v", err)
-	}
-
+// all api routes and static files, shared by main and the tests
+func newRouter() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// Health check endpoint
-	mux.HandleFunc("GET /api/health", handleHealth)
+	mux.HandleFunc("GET /api/health", handlers.HandleHealth)
 
 	// Auth endpoints
 	mux.HandleFunc("POST /api/login", handlers.HandleLogin)
 	mux.HandleFunc("POST /api/logout", handlers.HandleLogout)
 	mux.HandleFunc("GET /api/me", handlers.HandleMe)
+
+	// Dashboard stats endpoint
+	mux.HandleFunc("GET /api/stats", handlers.RequireRole(handlers.HandleGetStats, "admin"))
 
 	// Class & Subject endpoints
 	mux.HandleFunc("GET /api/classes", handlers.RequireRole(handlers.HandleGetClasses, "admin", "teacher", "student"))
@@ -68,8 +35,12 @@ func main() {
 	// Teacher & Student registration endpoints
 	mux.HandleFunc("GET /api/teachers", handlers.RequireRole(handlers.HandleGetTeachers, "admin"))
 	mux.HandleFunc("POST /api/teachers", handlers.RequireRole(handlers.HandleCreateTeacher, "admin"))
+	mux.HandleFunc("PUT /api/teachers/{id}", handlers.RequireRole(handlers.HandleUpdateTeacher, "admin"))
+	mux.HandleFunc("DELETE /api/teachers/{id}", handlers.RequireRole(handlers.HandleDeleteTeacher, "admin"))
 	mux.HandleFunc("GET /api/students", handlers.RequireRole(handlers.HandleGetStudents, "admin", "teacher"))
 	mux.HandleFunc("POST /api/students", handlers.RequireRole(handlers.HandleCreateStudent, "admin"))
+	mux.HandleFunc("PUT /api/students/{id}", handlers.RequireRole(handlers.HandleUpdateStudent, "admin"))
+	mux.HandleFunc("DELETE /api/students/{id}", handlers.RequireRole(handlers.HandleDeleteStudent, "admin"))
 
 	// Attendance endpoints
 	mux.HandleFunc("GET /api/attendance", handlers.RequireRole(handlers.HandleGetAttendance, "admin", "teacher"))
@@ -89,17 +60,35 @@ func main() {
 	mux.HandleFunc("GET /api/my-attendance", handlers.RequireRole(handlers.HandleGetMyAttendance, "student"))
 	mux.HandleFunc("GET /api/my-marks", handlers.RequireRole(handlers.HandleGetMyMarks, "student"))
 
-	// redirect root to login page
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/login.html", http.StatusSeeOther)
-	})
+	// redirect root to the user's dashboard, or login if not signed in
+	mux.HandleFunc("GET /{$}", handlers.HandleRoot)
 
 	// serve static files from directory
 	fs := http.FileServer(http.Dir("./static"))
 	mux.Handle("/", fs)
 
+	return mux
+}
+
+func main() {
+	// connect to sqlite database
+	if err := db.InitDB("school.db"); err != nil {
+		log.Fatalf("Failed to initialize database: %v", err)
+	}
+	defer db.DB.Close()
+
+	// seed default admin if needed
+	if err := db.SeedAdmin(db.DB); err != nil {
+		log.Fatalf("Failed to seed admin: %v", err)
+	}
+
+	// fill demo data on a fresh db
+	if err := db.SeedDemoData(db.DB); err != nil {
+		log.Printf("Warning: failed to seed demo data: %v", err)
+	}
+
 	fmt.Println("Server running on http://localhost:8080")
-	if err := http.ListenAndServe(":8080", mux); err != nil {
+	if err := http.ListenAndServe(":8080", newRouter()); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -31,6 +31,21 @@ type createTeacherRequest struct {
 	Password string `json:"password"`
 }
 
+type updateTeacherRequest struct {
+	FullName string `json:"full_name"`
+	Email    string `json:"email"`
+}
+
+type updateStudentRequest struct {
+	FullName      string `json:"full_name"`
+	Email         string `json:"email"`
+	ClassID       int64  `json:"class_id"`
+	RollNumber    int64  `json:"roll_number"`
+	GuardianPhone string `json:"guardian_phone"`
+}
+
+const guardianPhoneError = "Guardian phone number must be exactly 11 digits"
+
 type createStudentRequest struct {
 	FullName      string `json:"full_name"`
 	Email         string `json:"email"`
@@ -272,6 +287,10 @@ func HandleCreateStudent(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "roll number must be greater than 0")
 		return
 	}
+	if !isValidGuardianPhone(req.GuardianPhone) {
+		writeJSONError(w, http.StatusBadRequest, guardianPhoneError)
+		return
+	}
 
 	studentID, err := db.CreateStudent(req.FullName, req.Email, req.Password, req.ClassID, req.RollNumber, req.GuardianPhone)
 	if err != nil {
@@ -322,4 +341,171 @@ func HandleGetStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, stats)
+}
+
+// read id from the url
+func parseIDParam(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "invalid "+name+" id")
+		return 0, false
+	}
+	return id, true
+}
+
+// edit a teacher's name and email
+func HandleUpdateTeacher(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseIDParam(w, r, "teacher")
+	if !ok {
+		return
+	}
+
+	var req updateTeacherRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.FullName = strings.TrimSpace(req.FullName)
+	req.Email = strings.TrimSpace(req.Email)
+	if !isNonEmpty(req.FullName) {
+		writeJSONError(w, http.StatusBadRequest, "full name is required")
+		return
+	}
+	if !isValidEmail(req.Email) {
+		writeJSONError(w, http.StatusBadRequest, "please enter a valid email address")
+		return
+	}
+
+	if err := db.UpdateTeacher(id, req.FullName, req.Email); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusNotFound, "teacher not found")
+			return
+		}
+		writeDBError(w, err, "failed to update teacher")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, models.User{
+		ID:       id,
+		FullName: req.FullName,
+		Email:    req.Email,
+		Role:     "teacher",
+	})
+}
+
+// delete a teacher who has no subjects left
+func HandleDeleteTeacher(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseIDParam(w, r, "teacher")
+	if !ok {
+		return
+	}
+
+	if err := db.DeleteTeacher(id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusNotFound, "teacher not found")
+			return
+		}
+		if errors.Is(err, db.ErrTeacherHasSubjects) {
+			writeJSONError(w, http.StatusBadRequest, "cannot delete this teacher because they are still assigned to subjects; reassign or delete those subjects first")
+			return
+		}
+		writeDBError(w, err, "failed to delete teacher")
+		return
+	}
+
+	removeSessionsForUser(id)
+	writeJSON(w, http.StatusOK, map[string]string{"message": "teacher deleted"})
+}
+
+// edit a student's account and profile
+func HandleUpdateStudent(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseIDParam(w, r, "student")
+	if !ok {
+		return
+	}
+
+	var req updateStudentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	req.FullName = strings.TrimSpace(req.FullName)
+	req.Email = strings.TrimSpace(req.Email)
+	req.GuardianPhone = strings.TrimSpace(req.GuardianPhone)
+	if !isNonEmpty(req.FullName) {
+		writeJSONError(w, http.StatusBadRequest, "full name is required")
+		return
+	}
+	if !isValidEmail(req.Email) {
+		writeJSONError(w, http.StatusBadRequest, "please enter a valid email address")
+		return
+	}
+	if req.ClassID <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "please select a class")
+		return
+	}
+	if req.RollNumber <= 0 {
+		writeJSONError(w, http.StatusBadRequest, "roll number must be greater than 0")
+		return
+	}
+	if !isValidGuardianPhone(req.GuardianPhone) {
+		writeJSONError(w, http.StatusBadRequest, guardianPhoneError)
+		return
+	}
+
+	err := db.UpdateStudent(id, req.ClassID, req.RollNumber, req.FullName, req.Email, req.GuardianPhone)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusNotFound, "student not found")
+			return
+		}
+		if isForeignKeyError(err) {
+			writeJSONError(w, http.StatusBadRequest, "selected class does not exist")
+			return
+		}
+		writeDBError(w, err, "failed to update student")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, models.Student{
+		ID:            id,
+		ClassID:       req.ClassID,
+		RollNumber:    int(req.RollNumber),
+		GuardianPhone: req.GuardianPhone,
+		FullName:      req.FullName,
+		Email:         req.Email,
+	})
+}
+
+// delete a student along with their attendance and marks
+func HandleDeleteStudent(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseIDParam(w, r, "student")
+	if !ok {
+		return
+	}
+
+	// remember the account so its sessions can be closed afterwards
+	userID, err := db.GetStudentUserID(id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusNotFound, "student not found")
+			return
+		}
+		writeDBError(w, err, "failed to delete student")
+		return
+	}
+
+	if err := db.DeleteStudent(id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSONError(w, http.StatusNotFound, "student not found")
+			return
+		}
+		writeDBError(w, err, "failed to delete student")
+		return
+	}
+
+	removeSessionsForUser(userID)
+	writeJSON(w, http.StatusOK, map[string]string{"message": "student deleted"})
 }

@@ -66,11 +66,15 @@ type SaveAttendanceRequest struct {
 
 // Mark represents an exam score
 type Mark struct {
-	ID        int64   `json:"id" db:"id"`
-	StudentID int64   `json:"student_id" db:"student_id"`
-	SubjectID int64   `json:"subject_id" db:"subject_id"`
-	ExamType  string  `json:"exam_type" db:"exam_type"`
-	Score     float64 `json:"score" db:"score"`
+	ID          int64   `json:"id" db:"id"`
+	StudentID   int64   `json:"student_id" db:"student_id"`
+	SubjectID   int64   `json:"subject_id" db:"subject_id"`
+	ExamType    string  `json:"exam_type" db:"exam_type"`
+	Score       float64 `json:"score" db:"score"`
+	StudentName string  `json:"student_name,omitempty" db:"student_name"`
+	RollNumber  int     `json:"roll_number,omitempty" db:"roll_number"`
+	SubjectName string  `json:"subject_name,omitempty" db:"subject_name"`
+	LetterGrade string  `json:"letter_grade,omitempty"`
 }
 
 // Notice represents a school announcement

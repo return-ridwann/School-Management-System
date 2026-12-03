@@ -1,3 +1,7 @@
+// last loaded lists used to pre fill the edit modals
+let teachersCache = [];
+let studentsCache = [];
+
 document.addEventListener('DOMContentLoaded', async () => {
     const user = await checkAuth('admin');
     if (!user) {
@@ -15,6 +19,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('createTeacherForm').addEventListener('submit', handleCreateTeacher);
     document.getElementById('createStudentForm').addEventListener('submit', handleCreateStudent);
     document.getElementById('studentClassFilter').addEventListener('change', loadStudents);
+    document.getElementById('editTeacherForm').addEventListener('submit', saveTeacherEdit);
+    document.getElementById('editStudentForm').addEventListener('submit', saveStudentEdit);
 
     await Promise.all([
         loadStats(),
@@ -64,11 +70,12 @@ function escapeHtml(text) {
 async function loadClasses() {
     try {
         const res = await fetch('/api/classes');
-        const classes = await res.json();
+        const data = await res.json();
         if (!res.ok) {
-            showAlert(classes.error || 'Failed to load classes', 'danger');
+            showAlert(data.error || 'Failed to load classes', 'danger');
             return;
         }
+        const classes = data || [];
 
         const tbody = document.getElementById('classesTableBody');
         const subjectClassSelect = document.getElementById('subjectClassSelect');
@@ -78,7 +85,7 @@ async function loadClasses() {
         const previousSubjectFilter = filterClassSelect.value;
         const previousStudentFilter = studentClassFilter.value;
 
-        if (!classes || classes.length === 0) {
+        if (classes.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No classes found.</td></tr>';
         } else {
             tbody.innerHTML = classes.map(c => `
@@ -97,6 +104,7 @@ async function loadClasses() {
             classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (Room ${escapeHtml(c.room_number)})</option>`).join('');
         subjectClassSelect.innerHTML = classSelectOptions;
         studentClassSelect.innerHTML = classSelectOptions;
+        document.getElementById('editStudentClass').innerHTML = classSelectOptions;
 
         const filterOptions = '<option value="">All Classes</option>' +
             classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
@@ -119,15 +127,20 @@ async function loadTeachers() {
             return;
         }
 
+        teachersCache = teachers || [];
         const tbody = document.getElementById('teachersTableBody');
-        if (!teachers || teachers.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No teachers registered yet.</td></tr>';
+        if (teachersCache.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No teachers registered yet.</td></tr>';
         } else {
-            tbody.innerHTML = teachers.map(t => `
+            tbody.innerHTML = teachersCache.map(t => `
                 <tr>
                     <td>${t.id}</td>
                     <td>${escapeHtml(t.full_name)}</td>
                     <td>${escapeHtml(t.email)}</td>
+                    <td>
+                        <button class="btn btn-outline-primary btn-sm" onclick="openEditTeacher(${t.id})">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteTeacher(${t.id})">Delete</button>
+                    </td>
                 </tr>
             `).join('');
         }
@@ -337,19 +350,24 @@ async function loadStudents() {
             return;
         }
 
+        studentsCache = students || [];
         const tbody = document.getElementById('studentsTableBody');
-        if (!students || students.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No students found.</td></tr>';
+        if (studentsCache.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No students found.</td></tr>';
             return;
         }
 
-        tbody.innerHTML = students.map(s => `
+        tbody.innerHTML = studentsCache.map(s => `
             <tr>
                 <td>${s.roll_number}</td>
                 <td>${escapeHtml(s.full_name)}</td>
                 <td>${escapeHtml(s.email)}</td>
                 <td>${escapeHtml(s.class_name)}</td>
                 <td>${escapeHtml(s.guardian_phone || '-')}</td>
+                <td>
+                    <button class="btn btn-outline-primary btn-sm" onclick="openEditStudent(${s.id})">Edit</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id})">Delete</button>
+                </td>
             </tr>
         `).join('');
     } catch (err) {
@@ -404,3 +422,154 @@ async function handleCreateStudent(e) {
     }
 }
 
+// show an error inside an open modal
+function showModalAlert(boxId, message) {
+    document.getElementById(boxId).innerHTML = `
+        <div class="alert alert-danger py-2" role="alert">${escapeHtml(message)}</div>
+    `;
+}
+
+function openEditTeacher(id) {
+    const teacher = teachersCache.find(t => t.id === id);
+    if (!teacher) {
+        showAlert('Teacher not found, please refresh the page.', 'warning');
+        return;
+    }
+
+    document.getElementById('editTeacherAlert').innerHTML = '';
+    document.getElementById('editTeacherId').value = teacher.id;
+    document.getElementById('editTeacherName').value = teacher.full_name;
+    document.getElementById('editTeacherEmail').value = teacher.email;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editTeacherModal')).show();
+}
+
+async function saveTeacherEdit(e) {
+    e.preventDefault();
+
+    const id = document.getElementById('editTeacherId').value;
+    const payload = {
+        full_name: document.getElementById('editTeacherName').value.trim(),
+        email: document.getElementById('editTeacherEmail').value.trim()
+    };
+
+    try {
+        const res = await fetch('/api/teachers/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showModalAlert('editTeacherAlert', data.error || 'Failed to update teacher');
+            return;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editTeacherModal')).hide();
+        showAlert(`Teacher "${data.full_name}" updated successfully.`, 'success');
+        // subjects table shows teacher names too
+        await Promise.all([loadTeachers(), loadSubjects()]);
+    } catch (err) {
+        console.error('Error updating teacher:', err);
+        showModalAlert('editTeacherAlert', 'Network error while updating teacher');
+    }
+}
+
+async function deleteTeacher(id) {
+    const teacher = teachersCache.find(t => t.id === id);
+    const name = teacher ? teacher.full_name : 'this teacher';
+    if (!confirm(`Delete ${name}? Their notices will be deleted too. This cannot be undone.`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/teachers/' + id, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to delete teacher', 'danger');
+            return;
+        }
+
+        showAlert('Teacher deleted successfully.', 'success');
+        await Promise.all([loadTeachers(), loadSubjects(), loadStats()]);
+    } catch (err) {
+        console.error('Error deleting teacher:', err);
+        showAlert('Network error while deleting teacher', 'danger');
+    }
+}
+
+function openEditStudent(id) {
+    const student = studentsCache.find(s => s.id === id);
+    if (!student) {
+        showAlert('Student not found, please refresh the page.', 'warning');
+        return;
+    }
+
+    document.getElementById('editStudentAlert').innerHTML = '';
+    document.getElementById('editStudentId').value = student.id;
+    document.getElementById('editStudentName').value = student.full_name;
+    document.getElementById('editStudentEmail').value = student.email;
+    document.getElementById('editStudentClass').value = student.class_id;
+    document.getElementById('editStudentRoll').value = student.roll_number;
+    document.getElementById('editStudentPhone').value = student.guardian_phone || '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editStudentModal')).show();
+}
+
+async function saveStudentEdit(e) {
+    e.preventDefault();
+
+    const id = document.getElementById('editStudentId').value;
+    const payload = {
+        full_name: document.getElementById('editStudentName').value.trim(),
+        email: document.getElementById('editStudentEmail').value.trim(),
+        class_id: parseInt(document.getElementById('editStudentClass').value, 10),
+        roll_number: parseInt(document.getElementById('editStudentRoll').value, 10),
+        guardian_phone: document.getElementById('editStudentPhone').value.trim()
+    };
+
+    try {
+        const res = await fetch('/api/students/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showModalAlert('editStudentAlert', data.error || 'Failed to update student');
+            return;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editStudentModal')).hide();
+        showAlert(`Student "${data.full_name}" updated successfully.`, 'success');
+        await loadStudents();
+    } catch (err) {
+        console.error('Error updating student:', err);
+        showModalAlert('editStudentAlert', 'Network error while updating student');
+    }
+}
+
+async function deleteStudent(id) {
+    const student = studentsCache.find(s => s.id === id);
+    const name = student ? student.full_name : 'this student';
+    if (!confirm(`Delete ${name}? Their attendance and marks will be deleted too. This cannot be undone.`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/students/' + id, { method: 'DELETE' });
+        const data = await res.json();
+
+        if (!res.ok) {
+            showAlert(data.error || 'Failed to delete student', 'danger');
+            return;
+        }
+
+        showAlert('Student deleted successfully.', 'success');
+        await Promise.all([loadStudents(), loadStats()]);
+    } catch (err) {
+        console.error('Error deleting student:', err);
+        showAlert('Network error while deleting student', 'danger');
+    }
+}

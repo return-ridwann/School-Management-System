@@ -9,7 +9,13 @@
 </head>
 <body class="bg-light">
 
-    <div class="container min-vh-100 d-flex align-items-center justify-content-center py-5">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand fw-bold" href="/login.html">School Management System</a>
+        </div>
+    </nav>
+
+    <div class="container d-flex justify-content-center py-5">
         <div class="card login-card shadow-sm border-0">
             <div class="card-body p-4">
                 <div class="text-center mb-4">
@@ -17,7 +23,7 @@
                     <p class="text-muted small">Sign in to your account</p>
                 </div>
 
-                <div id="errorAlert" class="alert alert-danger d-none" role="alert"></div>
+                <div id="alertBox" class="alert alert-danger d-none" role="alert"></div>
 
                 <form id="loginForm">
                     <div class="mb-3">
@@ -55,7 +61,7 @@
                     }
                 }
             } catch (err) {
-                                // if not logged in remain on login page
+                // not logged in, stay on the login page
             }
         });
 
@@ -63,7 +69,7 @@
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const alertBox = document.getElementById('errorAlert');
+            const alertBox = document.getElementById('alertBox');
             alertBox.classList.add('d-none');
             alertBox.textContent = '';
 

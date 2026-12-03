@@ -57,6 +57,10 @@ async function loadClassesDropdown() {
         }
 
         const select = document.getElementById('attClassSelect');
+        if (!classes || classes.length === 0) {
+            select.innerHTML = '<option value="">No classes available</option>';
+            return;
+        }
         select.innerHTML = '<option value="">Select class...</option>' +
             classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (Room ${escapeHtml(c.room_number)})</option>`).join('');
     } catch (err) {
@@ -76,6 +80,10 @@ async function loadSubjectsDropdown() {
 
         subjectsCache = subjects || [];
         const select = document.getElementById('marksSubjectSelect');
+        if (subjectsCache.length === 0) {
+            select.innerHTML = '<option value="">No subjects available</option>';
+            return;
+        }
         select.innerHTML = '<option value="">Select subject...</option>' +
             subjectsCache.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) - ${escapeHtml(s.class_name)}</option>`).join('');
     } catch (err) {

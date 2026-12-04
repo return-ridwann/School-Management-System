@@ -249,3 +249,70 @@ func GetMarksBySubject(subjectID int64, examType string) ([]models.Mark, error) 
 	}
 	return marks, nil
 }
+
+// fetch attendance history and stats for a student
+func GetAttendanceByStudentID(studentID int64) ([]models.AttendanceRecord, float64, int, int, error) {
+	query := "SELECT student_id, date, status FROM attendance WHERE student_id = ? ORDER BY date DESC"
+	rows, err := DB.Query(query, studentID)
+	if err != nil {
+		return nil, 0, 0, 0, err
+	}
+	defer rows.Close()
+
+	records := []models.AttendanceRecord{}
+	presentCount := 0
+	totalCount := 0
+
+	for rows.Next() {
+		var rec models.AttendanceRecord
+		if err := rows.Scan(&rec.StudentID, &rec.Date, &rec.Status); err != nil {
+			return nil, 0, 0, 0, err
+		}
+		records = append(records, rec)
+		totalCount++
+		if rec.Status == "present" || rec.Status == "late" {
+			presentCount++
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, 0, 0, err
+	}
+
+	var percentage float64
+	if totalCount > 0 {
+		percentage = (float64(presentCount) / float64(totalCount)) * 100
+	}
+	return records, percentage, presentCount, totalCount, nil
+}
+
+// fetch all exam marks for a student
+func GetMarksByStudentID(studentID int64) ([]models.Mark, error) {
+	query := `
+		SELECT m.id, m.student_id, m.subject_id, m.exam_type, m.score, sub.name
+		FROM marks m
+		JOIN subjects sub ON m.subject_id = sub.id
+		WHERE m.student_id = ?
+		ORDER BY sub.name ASC, m.exam_type ASC`
+
+	rows, err := DB.Query(query, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	marks := []models.Mark{}
+	for rows.Next() {
+		var m models.Mark
+		if err := rows.Scan(&m.ID, &m.StudentID, &m.SubjectID, &m.ExamType, &m.Score, &m.SubjectName); err != nil {
+			return nil, err
+		}
+		m.LetterGrade = CalculateLetterGrade(m.Score)
+		marks = append(marks, m)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return marks, nil
+}

@@ -373,3 +373,37 @@ func DeleteNotice(id int64) error {
 	}
 	return nil
 }
+
+// get counts and today's attendance rate for the admin dashboard
+func GetDashboardStats(today string) (models.DashboardStats, error) {
+	var stats models.DashboardStats
+
+	if err := DB.QueryRow("SELECT COUNT(*) FROM students").Scan(&stats.TotalStudents); err != nil {
+		return stats, err
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM users WHERE role = 'teacher'").Scan(&stats.TotalTeachers); err != nil {
+		return stats, err
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM classes").Scan(&stats.TotalClasses); err != nil {
+		return stats, err
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM subjects").Scan(&stats.TotalSubjects); err != nil {
+		return stats, err
+	}
+
+	// present + late count as attended
+	var totalToday int
+	if err := DB.QueryRow("SELECT COUNT(*) FROM attendance WHERE date = ?", today).Scan(&totalToday); err != nil {
+		return stats, err
+	}
+	var attendedToday int
+	query := "SELECT COUNT(*) FROM attendance WHERE date = ? AND status IN ('present', 'late')"
+	if err := DB.QueryRow(query, today).Scan(&attendedToday); err != nil {
+		return stats, err
+	}
+
+	if totalToday > 0 {
+		stats.TodayAttendanceRate = float64(attendedToday) / float64(totalToday) * 100
+	}
+	return stats, nil
+}

@@ -154,7 +154,7 @@ func TestTeacherAndStudentHandlers(t *testing.T) {
 	}
 
 	// Create student -> 201
-	studentBody := `{"full_name":"Bob Student","email":"bob@school.edu","password":"pass123","class_id":1,"roll_number":10,"guardian_phone":"555-0100"}`
+	studentBody := `{"full_name":"Bob Student","email":"bob@school.edu","password":"pass123","class_id":1,"roll_number":10,"guardian_phone":"01711000100"}`
 	reqCreateStudent := httptest.NewRequest("POST", "/api/students", bytes.NewBufferString(studentBody))
 	rrCreateStudent := httptest.NewRecorder()
 	HandleCreateStudent(rrCreateStudent, reqCreateStudent)
@@ -163,7 +163,7 @@ func TestTeacherAndStudentHandlers(t *testing.T) {
 	}
 
 	// Duplicate roll_number in same class -> 400 and transaction rolled back (no orphan user)
-	dupRollBody := `{"full_name":"Charlie Student","email":"charlie@school.edu","password":"pass123","class_id":1,"roll_number":10,"guardian_phone":"555-0101"}`
+	dupRollBody := `{"full_name":"Charlie Student","email":"charlie@school.edu","password":"pass123","class_id":1,"roll_number":10,"guardian_phone":"01711000101"}`
 	reqDupRoll := httptest.NewRequest("POST", "/api/students", bytes.NewBufferString(dupRollBody))
 	rrDupRoll := httptest.NewRecorder()
 	HandleCreateStudent(rrDupRoll, reqDupRoll)

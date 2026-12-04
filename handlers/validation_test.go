@@ -154,13 +154,13 @@ func TestIsValidGuardianPhone(t *testing.T) {
 	invalid := []string{
 		"",
 		"           ",
-		"0171234567",   
-		"017123456789", 
+		"0171234567",
+		"017123456789",
 		"0171234567a",
 		"01712-45678",
 		"+8801712345",
 		"0171234 678",
-		"০১৭১২৩৪৫৬৭৮", 
+		"০১৭১২৩৪৫৬৭৮",
 	}
 	for _, p := range invalid {
 		if isValidGuardianPhone(p) {

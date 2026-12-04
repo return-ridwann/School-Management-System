@@ -174,3 +174,30 @@ func HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, sess)
 }
+
+// send / to the logged in user's dashboard or login page
+func HandleRoot(w http.ResponseWriter, r *http.Request) {
+	target := "/login.html"
+	sess, ok := GetSessionFromRequest(r)
+	if ok {
+		if sess.Role == "admin" {
+			target = "/admin.html"
+		} else if sess.Role == "teacher" {
+			target = "/teacher.html"
+		} else if sess.Role == "student" {
+			target = "/student.html"
+		}
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// log out every session of a user when their account is deleted
+func removeSessionsForUser(userID int64) {
+	sessionMutex.Lock()
+	for token, sess := range sessions {
+		if int64(sess.UserID) == userID {
+			delete(sessions, token)
+		}
+	}
+	sessionMutex.Unlock()
+}

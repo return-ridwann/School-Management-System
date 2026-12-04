@@ -192,7 +192,7 @@ func DeleteTeacher(teacherID int64) error {
 	var role string
 	err = tx.QueryRow("SELECT role FROM users WHERE id = ?", teacherID).Scan(&role)
 	if err != nil {
-		return err 
+		return err
 	}
 	if role != "teacher" {
 		return sql.ErrNoRows
@@ -247,7 +247,7 @@ func GetStudentUserID(studentID int64) (int64, error) {
 func UpdateStudent(studentID, classID, rollNumber int64, fullName, email, guardianPhone string) error {
 	userID, err := GetStudentUserID(studentID)
 	if err != nil {
-		return err 
+		return err
 	}
 
 	tx, err := DB.Begin()
@@ -275,7 +275,7 @@ func UpdateStudent(studentID, classID, rollNumber int64, fullName, email, guardi
 func DeleteStudent(studentID int64) error {
 	userID, err := GetStudentUserID(studentID)
 	if err != nil {
-		return err 
+		return err
 	}
 
 	res, err := DB.Exec("DELETE FROM users WHERE id = ? AND role = 'student'", userID)
